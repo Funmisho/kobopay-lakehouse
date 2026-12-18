@@ -41,3 +41,19 @@ def bronze_transactions_json():
         .withColumn("_source_file", F.col("_metadata.file_path"))
         .withColumn("_ingested_at", F.current_timestamp())
     )
+
+# Create a unified bronze dataset
+
+@dp.materialized_view(
+    name="bronze_transactions",
+    comment="Unified Bronze transaction records from CSV and JSONL sources."
+)
+def bronze_transactions():
+    csv_df = spark.read.table("bronze_transactions_csv")
+    json_df = spark.read.table("bronze_transactions_json")
+
+    return csv_df.unionByName(
+        json_df,
+        allowMissingColumns=True
+    )
+
