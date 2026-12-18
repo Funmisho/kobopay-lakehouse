@@ -1,0 +1,1899 @@
+{
+  "datasets": [
+    {
+      "name": "b448fe4b",
+      "displayName": "Transaction Summary Metrics Overview",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n    COUNT(*) AS total_transactions,\r\n    COUNT_IF(status = 'SUCCESS') AS successful_transactions,\r\n    COUNT_IF(status = 'FAILED') AS failed_transactions,\r\n    COUNT_IF(status = 'PENDING') AS pending_transactions,\r\n    ROUND(\r\n        100.0 * COUNT_IF(status = 'FAILED')\r\n        / NULLIF(COUNT_IF(status IN ('SUCCESS', 'FAILED')), 0),\r\n        2\r\n    ) AS failure_rate_pct,\r\n    ROUND(SUM(amount_ngn), 2) AS total_transaction_value\r\nFROM kobopay.silver_pipeline.transactions",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "hourly_activity",
+      "displayName": "Hourly Activity Metrics",
+      "config": {
+        "version": "1.1",
+        "source": "kobopay.gold_pipeline.hourly_activity",
+        "dimensions": [
+          {
+            "name": "hour",
+            "displayName": "Hour of Day (Lagos Time)",
+            "expr": "`hour`"
+          }
+        ],
+        "measures": [
+          {
+            "name": "total_transactions",
+            "displayName": "Total Transactions",
+            "expr": "SUM(`total_transactions`)"
+          },
+          {
+            "name": "successful_transactions",
+            "displayName": "Successful Transactions",
+            "expr": "SUM(`successful_transactions`)"
+          },
+          {
+            "name": "failed_transactions",
+            "displayName": "Failed Transactions",
+            "expr": "SUM(`failed_transactions`)"
+          },
+          {
+            "name": "resolved_transactions",
+            "displayName": "Resolved Transactions",
+            "expr": "SUM(`resolved_transactions`)"
+          },
+          {
+            "name": "failure_rate_pct",
+            "displayName": "Failure Rate %",
+            "expr": "ROUND(100.0 * SUM(`failed_transactions`) / NULLIF(SUM(`resolved_transactions`), 0), 2)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bank_failure_reasons",
+      "displayName": "Bank Failure Reasons",
+      "config": {
+        "version": "1.1",
+        "source": "kobopay.gold_pipeline.bank_failure_reasons",
+        "dimensions": [
+          {
+            "name": "bank_name_clean",
+            "displayName": "Beneficiary Bank",
+            "expr": "`bank_name_clean`"
+          },
+          {
+            "name": "failure_reason_code",
+            "displayName": "Failure Reason Code",
+            "expr": "`failure_reason_code`"
+          },
+          {
+            "name": "failure_reason_description",
+            "displayName": "Failure Reason Description",
+            "expr": "`failure_reason_description`"
+          },
+          {
+            "name": "failure_category",
+            "displayName": "Failure Category",
+            "expr": "`failure_category`"
+          },
+          {
+            "name": "failure_reason_share_pct",
+            "displayName": "Reason Share %",
+            "expr": "`failure_reason_share_pct`"
+          }
+        ],
+        "measures": [
+          {
+            "name": "failed_transactions",
+            "displayName": "Failed Transactions",
+            "expr": "SUM(`failed_transactions`)"
+          },
+          {
+            "name": "classified_failures",
+            "displayName": "Classified Failures",
+            "expr": "SUM(`classified_failures`)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bank_perf",
+      "displayName": "Bank Performance Metrics",
+      "config": {
+        "version": "1.1",
+        "source": "kobopay.gold_pipeline.bank_performance",
+        "dimensions": [
+          {
+            "name": "bank_name_clean",
+            "displayName": "Beneficiary Bank",
+            "expr": "`bank_name_clean`"
+          }
+        ],
+        "measures": [
+          {
+            "name": "total_transactions",
+            "displayName": "Total Transactions",
+            "expr": "SUM(`total_transactions`)"
+          },
+          {
+            "name": "successful_transactions",
+            "displayName": "Successful Transactions",
+            "expr": "SUM(`successful_transactions`)"
+          },
+          {
+            "name": "failed_transactions",
+            "displayName": "Failed Transactions",
+            "expr": "SUM(`failed_transactions`)"
+          },
+          {
+            "name": "resolved_transactions",
+            "displayName": "Resolved Transactions",
+            "expr": "SUM(`successful_transactions`) + SUM(`failed_transactions`)"
+          },
+          {
+            "name": "failure_rate_pct",
+            "displayName": "Failure Rate %",
+            "expr": "ROUND(100.0 * SUM(`failed_transactions`) / NULLIF(SUM(`successful_transactions`) + SUM(`failed_transactions`), 0), 2)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "suspicious_accounts",
+      "displayName": "Suspicious Accounts",
+      "config": {
+        "version": "1.1",
+        "source": "kobopay.gold_pipeline.suspicious_accounts",
+        "dimensions": [
+          {
+            "name": "sender_user_id",
+            "displayName": "User",
+            "expr": "`sender_user_id`"
+          },
+          {
+            "name": "sender_wallet_id",
+            "displayName": "Wallet",
+            "expr": "`sender_wallet_id`"
+          },
+          {
+            "name": "review_category",
+            "displayName": "Review Category",
+            "expr": "`review_category`"
+          }
+        ],
+        "measures": [
+          {
+            "name": "flagged_accounts",
+            "displayName": "Flagged Accounts",
+            "expr": "COUNT(*)"
+          },
+          {
+            "name": "max_daily_txns",
+            "displayName": "Max Daily Transactions",
+            "expr": "MAX(`max_daily_transactions`)"
+          },
+          {
+            "name": "avg_daily_txns",
+            "displayName": "Avg Daily Transactions",
+            "expr": "ROUND(AVG(`avg_daily_transactions`), 1)"
+          },
+          {
+            "name": "active_days",
+            "displayName": "Active Days",
+            "expr": "SUM(`active_days`)"
+          },
+          {
+            "name": "high_velocity_days",
+            "displayName": "High Velocity Days",
+            "expr": "SUM(`high_velocity_days`)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate_candidates",
+      "displayName": "Duplicate Transaction Candidates",
+      "config": {
+        "version": "1.1",
+        "source": "kobopay.gold_pipeline.potential_duplicate_transactions",
+        "dimensions": [
+          {
+            "name": "txn_id",
+            "displayName": "Transaction ID",
+            "expr": "`txn_id`"
+          },
+          {
+            "name": "previous_txn_id",
+            "displayName": "Previous Transaction ID",
+            "expr": "`previous_txn_id`"
+          },
+          {
+            "name": "sender_user_id",
+            "displayName": "User",
+            "expr": "`sender_user_id`"
+          },
+          {
+            "name": "sender_wallet_id",
+            "displayName": "Wallet",
+            "expr": "`sender_wallet_id`"
+          },
+          {
+            "name": "txn_type",
+            "displayName": "Transaction Type",
+            "expr": "`txn_type`"
+          },
+          {
+            "name": "bank_name_clean",
+            "displayName": "Beneficiary Bank",
+            "expr": "`bank_name_clean`"
+          },
+          {
+            "name": "created_at",
+            "displayName": "Created At",
+            "expr": "`created_at`"
+          },
+          {
+            "name": "time_gap_seconds",
+            "displayName": "Time Gap (seconds)",
+            "expr": "`time_gap_seconds`"
+          }
+        ],
+        "measures": [
+          {
+            "name": "candidate_pairs",
+            "displayName": "Candidate Pairs",
+            "expr": "COUNT(*)"
+          },
+          {
+            "name": "candidate_amount",
+            "displayName": "Candidate Amount",
+            "expr": "SUM(`amount_ngn`)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "transfer_corridors",
+      "displayName": "Transfer Corridor Metrics",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\n  sender_state_clean,\n  dest_state_clean,\n  SUM(CASE WHEN period = '2026-11' THEN successful_transfers ELSE 0 END) AS november_transfers,\n  SUM(CASE WHEN period = '2026-12' THEN successful_transfers ELSE 0 END) AS december_transfers\nFROM kobopay.gold_pipeline.transfer_corridors\nGROUP BY sender_state_clean, dest_state_clean\nORDER BY december_transfers DESC\n",
+        "dimensions": [
+          {
+            "name": "sender_state_clean",
+            "displayName": "Sender State",
+            "expr": "`sender_state_clean`"
+          },
+          {
+            "name": "dest_state_clean",
+            "displayName": "Destination State",
+            "expr": "`dest_state_clean`"
+          },
+          {
+            "name": "corridor",
+            "displayName": "Corridor",
+            "expr": "concat_ws(' to ', `sender_state_clean`, `dest_state_clean`)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "november_transfers",
+            "displayName": "November Transfers",
+            "expr": "SUM(`november_transfers`)"
+          },
+          {
+            "name": "december_transfers",
+            "displayName": "December Transfers",
+            "expr": "SUM(`december_transfers`)"
+          },
+          {
+            "name": "total_transfers",
+            "displayName": "Total Transfers",
+            "expr": "SUM(`november_transfers`) + SUM(`december_transfers`)"
+          },
+          {
+            "name": "growth_pct",
+            "displayName": "Nov to Dec Growth %",
+            "expr": "ROUND(100.0 * (SUM(`december_transfers`) - SUM(`november_transfers`)) / NULLIF(SUM(`november_transfers`), 0), 2)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "debit_exposure",
+      "displayName": "Debit Exposure",
+      "config": {
+        "version": "1.1",
+        "source": "kobopay.gold_pipeline.debit_exposure",
+        "dimensions": [
+          {
+            "name": "status",
+            "displayName": "Status",
+            "expr": "`status`"
+          }
+        ],
+        "measures": [
+          {
+            "name": "flagged_transactions",
+            "displayName": "Flagged Transactions",
+            "expr": "SUM(`flagged_transactions`)"
+          },
+          {
+            "name": "affected_customers",
+            "displayName": "Affected Customers",
+            "expr": "SUM(`affected_customers`)"
+          },
+          {
+            "name": "amount_exposure",
+            "displayName": "Amount Exposure",
+            "expr": "SUM(`valid_amount_exposure_ngn`)"
+          },
+          {
+            "name": "fee_exposure",
+            "displayName": "Fee Exposure",
+            "expr": "SUM(`valid_fee_exposure_ngn`)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "top_corridors",
+      "displayName": "Top Transfer Corridors",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\n  sender_state_clean,\n  dest_state_clean,\n  SUM(CASE WHEN period = '2026-11' THEN successful_transfers ELSE 0 END) AS november_transfers,\n  SUM(CASE WHEN period = '2026-12' THEN successful_transfers ELSE 0 END) AS december_transfers\nFROM kobopay.gold_pipeline.transfer_corridors\nGROUP BY sender_state_clean, dest_state_clean\nORDER BY december_transfers DESC\nLIMIT 10\n",
+        "dimensions": [
+          {
+            "name": "corridor",
+            "displayName": "Corridor",
+            "expr": "concat_ws(' to ', `sender_state_clean`, `dest_state_clean`)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "november_transfers",
+            "displayName": "November Transfers",
+            "expr": "SUM(`november_transfers`)"
+          },
+          {
+            "name": "december_transfers",
+            "displayName": "December Transfers",
+            "expr": "SUM(`december_transfers`)"
+          },
+          {
+            "name": "growth_pct",
+            "displayName": "Nov to Dec Growth %",
+            "expr": "ROUND(100.0 * (SUM(`december_transfers`) - SUM(`november_transfers`)) / NULLIF(SUM(`november_transfers`), 0), 2)"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "0ddfabb9",
+      "displayName": "KoboPay | Payment Operations & Risk",
+      "layout": [
+        {
+          "widget": {
+            "name": "t_exec",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "# KoboPay · Payment Operations & Risk\n",
+                    "**1 · Executive Overview** — All amounts in Nigerian Naira (₦). Failure rate = failed ÷ resolved transactions (SUCCESS + FAILED); pending transactions are excluded from the denominator. Risk items shown on this dashboard are review candidates requiring reconciliation — not confirmed losses or fraud."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "t_bank",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## 2 · Bank Performance\n",
+                    "Failure rate by beneficiary bank = failed ÷ resolved (SUCCESS + FAILED) transactions at that bank. Failure reasons cover classified failures only."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "t_corridor",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## 3 · Transfer Corridors\n",
+                    "Monthly successful inter-state transfer volumes by sender → destination state corridor. Nov → Dec growth = (December − November) ÷ November."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 18,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "t_activity",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## 4 · Transaction Activity\n",
+                    "Transaction volumes and failure rates by hour of day in **Lagos local time (WAT)**. Failure rate = failed ÷ resolved (SUCCESS + FAILED)."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 29,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "t_risk",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## 5 · Risk & Reconciliation\n",
+                    "Suspicious accounts are velocity **review candidates**, not confirmed fraud. Duplicate pairs are **candidates** for manual review, not confirmed double charges. Failed-but-debited amounts are **exposure requiring reconciliation**, not confirmed losses."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 37,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c_total",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b448fe4b",
+                  "fields": [
+                    {
+                      "name": "sum(total_transactions)",
+                      "expression": "SUM(`total_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Total Transactions"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_transactions)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_success",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b448fe4b",
+                  "fields": [
+                    {
+                      "name": "sum(successful_transactions)",
+                      "expression": "SUM(`successful_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Successful Transactions"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(successful_transactions)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_failed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b448fe4b",
+                  "fields": [
+                    {
+                      "name": "sum(failed_transactions)",
+                      "expression": "SUM(`failed_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failed Transactions"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(failed_transactions)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_pending",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b448fe4b",
+                  "fields": [
+                    {
+                      "name": "sum(pending_transactions)",
+                      "expression": "SUM(`pending_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Pending Transactions"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(pending_transactions)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_failrate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b448fe4b",
+                  "fields": [
+                    {
+                      "name": "max(failure_rate_pct)",
+                      "expression": "MAX(`failure_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failure Rate (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "max(failure_rate_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_value",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b448fe4b",
+                  "fields": [
+                    {
+                      "name": "sum(total_transaction_value)",
+                      "expression": "SUM(`total_transaction_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Total Transaction Value (₦)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_transaction_value)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_nov",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "transfer_corridors",
+                  "fields": [
+                    {
+                      "name": "measure(november_transfers)",
+                      "expression": "MEASURE(`november_transfers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "November Successful Transfers"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(november_transfers)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_dec",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "transfer_corridors",
+                  "fields": [
+                    {
+                      "name": "measure(december_transfers)",
+                      "expression": "MEASURE(`december_transfers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "December Successful Transfers"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(december_transfers)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 20,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_growth",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "transfer_corridors",
+                  "fields": [
+                    {
+                      "name": "measure(growth_pct)",
+                      "expression": "MEASURE(`growth_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Nov → Dec Growth (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(growth_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 20,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_suspicious",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "suspicious_accounts",
+                  "fields": [
+                    {
+                      "name": "measure(flagged_accounts)",
+                      "expression": "MEASURE(`flagged_accounts`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Suspicious Accounts Flagged"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(flagged_accounts)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 39,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_dupecount",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "duplicate_candidates",
+                  "fields": [
+                    {
+                      "name": "measure(candidate_pairs)",
+                      "expression": "MEASURE(`candidate_pairs`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Duplicate Candidates"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(candidate_pairs)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 39,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_dupeamt",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "duplicate_candidates",
+                  "fields": [
+                    {
+                      "name": "measure(candidate_amount)",
+                      "expression": "MEASURE(`candidate_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Candidate Amount (₦)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(candidate_amount)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 39,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_exposure",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "debit_exposure",
+                  "fields": [
+                    {
+                      "name": "measure(amount_exposure)",
+                      "expression": "MEASURE(`amount_exposure`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Debit Exposure (₦)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(amount_exposure)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 39,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_bank_failrate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_perf",
+                  "fields": [
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
+                    },
+                    {
+                      "name": "measure(failure_rate_pct)",
+                      "expression": "MEASURE(`failure_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failure Rate by Beneficiary Bank (%)"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "bank_name_clean",
+                  "displayName": "bank_name_clean",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(failure_rate_pct)",
+                  "displayName": "failure_rate_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "bank_name_clean",
+                  "displayName": "bank_name_clean",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_failreasons",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_failure_reasons",
+                  "fields": [
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
+                    },
+                    {
+                      "name": "failure_reason_code",
+                      "expression": "`failure_reason_code`"
+                    },
+                    {
+                      "name": "failure_reason_description",
+                      "expression": "`failure_reason_description`"
+                    },
+                    {
+                      "name": "failure_category",
+                      "expression": "`failure_category`"
+                    },
+                    {
+                      "name": "measure(failed_transactions)",
+                      "expression": "MEASURE(`failed_transactions`)"
+                    },
+                    {
+                      "name": "failure_reason_share_pct",
+                      "expression": "`failure_reason_share_pct`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failure Reasons by Bank"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "bank_name_clean"
+                  },
+                  {
+                    "fieldName": "failure_reason_code"
+                  },
+                  {
+                    "fieldName": "failure_reason_description"
+                  },
+                  {
+                    "fieldName": "failure_category"
+                  },
+                  {
+                    "fieldName": "measure(failed_transactions)"
+                  },
+                  {
+                    "fieldName": "failure_reason_share_pct"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_failcat",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bank_failure_reasons",
+                  "fields": [
+                    {
+                      "name": "failure_category",
+                      "expression": "`failure_category`"
+                    },
+                    {
+                      "name": "measure(failed_transactions)",
+                      "expression": "MEASURE(`failed_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failed Transactions by Failure Category"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "failure_category",
+                  "displayName": "failure_category",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(failed_transactions)",
+                  "displayName": "failed_transactions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "failure_category",
+                  "displayName": "failure_category",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_suspicious",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "suspicious_accounts",
+                  "fields": [
+                    {
+                      "name": "sender_user_id",
+                      "expression": "`sender_user_id`"
+                    },
+                    {
+                      "name": "sender_wallet_id",
+                      "expression": "`sender_wallet_id`"
+                    },
+                    {
+                      "name": "review_category",
+                      "expression": "`review_category`"
+                    },
+                    {
+                      "name": "measure(max_daily_txns)",
+                      "expression": "MEASURE(`max_daily_txns`)"
+                    },
+                    {
+                      "name": "measure(avg_daily_txns)",
+                      "expression": "MEASURE(`avg_daily_txns`)"
+                    },
+                    {
+                      "name": "measure(high_velocity_days)",
+                      "expression": "MEASURE(`high_velocity_days`)"
+                    },
+                    {
+                      "name": "measure(active_days)",
+                      "expression": "MEASURE(`active_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Suspicious Accounts — Review Candidates"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "sender_user_id"
+                  },
+                  {
+                    "fieldName": "sender_wallet_id"
+                  },
+                  {
+                    "fieldName": "review_category"
+                  },
+                  {
+                    "fieldName": "measure(max_daily_txns)"
+                  },
+                  {
+                    "fieldName": "measure(avg_daily_txns)"
+                  },
+                  {
+                    "fieldName": "measure(high_velocity_days)"
+                  },
+                  {
+                    "fieldName": "measure(active_days)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 42,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_hourly",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "hourly_activity",
+                  "fields": [
+                    {
+                      "name": "hour",
+                      "expression": "`hour`"
+                    },
+                    {
+                      "name": "measure(total_transactions)",
+                      "expression": "MEASURE(`total_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Hourly Transaction Volume (Lagos Time)"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour",
+                  "displayName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(total_transactions)",
+                  "displayName": "total_transactions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "hour",
+                  "displayName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 31,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_dupes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "duplicate_candidates",
+                  "fields": [
+                    {
+                      "name": "txn_id",
+                      "expression": "`txn_id`"
+                    },
+                    {
+                      "name": "previous_txn_id",
+                      "expression": "`previous_txn_id`"
+                    },
+                    {
+                      "name": "sender_user_id",
+                      "expression": "`sender_user_id`"
+                    },
+                    {
+                      "name": "txn_type",
+                      "expression": "`txn_type`"
+                    },
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
+                    },
+                    {
+                      "name": "created_at",
+                      "expression": "`created_at`"
+                    },
+                    {
+                      "name": "time_gap_seconds",
+                      "expression": "`time_gap_seconds`"
+                    },
+                    {
+                      "name": "measure(candidate_amount)",
+                      "expression": "MEASURE(`candidate_amount`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Potential Duplicate Transactions — Candidates"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "txn_id"
+                  },
+                  {
+                    "fieldName": "previous_txn_id"
+                  },
+                  {
+                    "fieldName": "sender_user_id"
+                  },
+                  {
+                    "fieldName": "txn_type"
+                  },
+                  {
+                    "fieldName": "bank_name_clean"
+                  },
+                  {
+                    "fieldName": "created_at"
+                  },
+                  {
+                    "fieldName": "time_gap_seconds"
+                  },
+                  {
+                    "fieldName": "measure(candidate_amount)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 42,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "line_hourly_fail",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "hourly_activity",
+                  "fields": [
+                    {
+                      "name": "hour",
+                      "expression": "`hour`"
+                    },
+                    {
+                      "name": "measure(failure_rate_pct)",
+                      "expression": "MEASURE(`failure_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failure Rate by Hour of Day (Lagos Time, %)"
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour",
+                  "displayName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(failure_rate_pct)",
+                  "displayName": "failure_rate_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "hour",
+                  "displayName": "hour",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 31,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_exposure",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "debit_exposure",
+                  "fields": [
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "measure(flagged_transactions)",
+                      "expression": "MEASURE(`flagged_transactions`)"
+                    },
+                    {
+                      "name": "measure(affected_customers)",
+                      "expression": "MEASURE(`affected_customers`)"
+                    },
+                    {
+                      "name": "measure(amount_exposure)",
+                      "expression": "MEASURE(`amount_exposure`)"
+                    },
+                    {
+                      "name": "measure(fee_exposure)",
+                      "expression": "MEASURE(`fee_exposure`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Failed-but-Debited Exposure by Status (NGN)"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "status"
+                  },
+                  {
+                    "fieldName": "measure(flagged_transactions)"
+                  },
+                  {
+                    "fieldName": "measure(affected_customers)"
+                  },
+                  {
+                    "fieldName": "measure(amount_exposure)"
+                  },
+                  {
+                    "fieldName": "measure(fee_exposure)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 49,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_corridor",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "top_corridors",
+                  "fields": [
+                    {
+                      "name": "corridor",
+                      "expression": "`corridor`"
+                    },
+                    {
+                      "name": "measure(december_transfers)",
+                      "expression": "MEASURE(`december_transfers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 Corridors by December Successful Transfers"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "corridor",
+                  "displayName": "corridor",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(december_transfers)",
+                  "displayName": "december_transfers",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "corridor",
+                  "displayName": "corridor",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_corridor",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "transfer_corridors",
+                  "fields": [
+                    {
+                      "name": "corridor",
+                      "expression": "`corridor`"
+                    },
+                    {
+                      "name": "measure(november_transfers)",
+                      "expression": "MEASURE(`november_transfers`)"
+                    },
+                    {
+                      "name": "measure(december_transfers)",
+                      "expression": "MEASURE(`december_transfers`)"
+                    },
+                    {
+                      "name": "measure(total_transfers)",
+                      "expression": "MEASURE(`total_transfers`)"
+                    },
+                    {
+                      "name": "measure(growth_pct)",
+                      "expression": "MEASURE(`growth_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Corridor Volumes & Nov → Dec Growth"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "corridor"
+                  },
+                  {
+                    "fieldName": "measure(november_transfers)"
+                  },
+                  {
+                    "fieldName": "measure(december_transfers)"
+                  },
+                  {
+                    "fieldName": "measure(total_transfers)"
+                  },
+                  {
+                    "fieldName": "measure(growth_pct)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 23,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "global_filters",
+      "displayName": "Global Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "bank_filter",
+            "queries": [
+              {
+                "name": "dashboards/01f1fb33a43b14169342298596501c34/datasets/01f1fb34fb6e1942af9726a287bdd9d0_bank_name_clean",
+                "query": {
+                  "datasetName": "bank_perf",
+                  "fields": [
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
+                    },
+                    {
+                      "name": "bank_name_clean_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1fb33a43b14169342298596501c34/datasets/01f1fb34fb49129896a3dd9b14cce543_bank_name_clean",
+                "query": {
+                  "datasetName": "bank_failure_reasons",
+                  "fields": [
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
+                    },
+                    {
+                      "name": "bank_name_clean_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1fb33a43b14169342298596501c34/datasets/01f1fb34fbc71e8f970d49e7c30c17fc_bank_name_clean",
+                "query": {
+                  "datasetName": "duplicate_candidates",
+                  "fields": [
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
+                    },
+                    {
+                      "name": "bank_name_clean_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Beneficiary Bank"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "bank_name_clean",
+                    "queryName": "dashboards/01f1fb33a43b14169342298596501c34/datasets/01f1fb34fb6e1942af9726a287bdd9d0_bank_name_clean"
+                  },
+                  {
+                    "fieldName": "bank_name_clean",
+                    "queryName": "dashboards/01f1fb33a43b14169342298596501c34/datasets/01f1fb34fb49129896a3dd9b14cce543_bank_name_clean"
+                  },
+                  {
+                    "fieldName": "bank_name_clean",
+                    "queryName": "dashboards/01f1fb33a43b14169342298596501c34/datasets/01f1fb34fbc71e8f970d49e7c30c17fc_bank_name_clean"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
