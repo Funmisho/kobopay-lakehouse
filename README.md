@@ -16,42 +16,18 @@ Its leadership needs better visibility into:
 
 The project builds a data platform to transform fragmented, inconsistent transaction records into reliable analytical datasets that support these decisions.
 
+
 ## 2. Architecture
 
-The solution follows the medallion architecture, separating raw ingestion, data refinement and business-level analytics.
+KoboPay uses a medallion architecture implemented with Databricks, Unity Catalog and Lakeflow Spark Declarative Pipelines.
 
-```text
-                 KoboPay Source Data
-       Transactions (CSV / JSONL) + Reference Data
-                         |
-                         v
-               Unity Catalog Volume
-                         |
-                         v
-                 BRONZE LAYER
-              Auto Loader ingestion
-           Separate CSV and JSON tables
-              Unified Bronze dataset
-                         |
-                         v
-                  SILVER LAYER
-           Standardisation and cleansing
-             Timestamp normalisation
-              Duplicate identification
-             Reference data enrichment
-               Data quality checks
-                         |
-                         v
-                   GOLD LAYER
-             Business-level aggregations
-             Bank performance analysis
-                Transfer corridors
-                Hourly activity
-             Account activity screening
-                         |
-                         v
-              Analytics and Reporting
-```
+![KoboPay Lakehouse Architecture](docs/images/kobopay_architecture.png)
+
+The platform separates raw ingestion, data refinement and business-level analytics:
+
+- **Bronze:** Auto Loader ingests CSV and JSONL transaction files, preserving source metadata and combining the two formats.
+- **Silver:** Standardises transaction fields, parses timestamps, deduplicates records, enriches reference data and applies data quality checks.
+- **Gold:** Produces analytical datasets for payment reliability, transfer corridors, hourly activity, account screening and financial reconciliation.
 
 ### Technology Stack
 
@@ -59,11 +35,11 @@ The solution follows the medallion architecture, separating raw ingestion, data 
 |---|---|
 | Databricks | Lakehouse development and execution |
 | Apache Spark / PySpark | Distributed data processing |
-| Delta Lake | Managed analytical storage |
+| Delta Lake | Analytical storage |
 | Unity Catalog | Data organisation and governance |
 | Auto Loader | Incremental file ingestion |
-| Lakeflow Spark Declarative Pipelines | Declarative pipeline implementation |
-| SQL | Analytics and validation |
+| Lakeflow Spark Declarative Pipelines | Declarative data transformations |
+| Databricks SQL | Analytics, validation and dashboarding |
 
 ## 3. Data Sources
 
@@ -116,12 +92,40 @@ The Gold layer produces datasets for business reporting and investigation.
 | Transfer corridors | Successful transfers between states |
 | Corridor trends | November-to-December corridor changes |
 | Hourly activity | Transaction volume and failure rates by hour |
-| Daily account activity | Daily transaction behaviour |
-| Account velocity | Account-level transaction activity and screening |
+| Suspicious accounts | Accounts flagged by velocity-based screening |
+| Potential duplicates transactions | Potential duplicate transaction candidates |
+| Debit exposure | Failed or pending transactions with wallet debit indicators |
 
-Additional notebook analyses investigate potential duplicate charges and failed-but-debited transactions.
+## 5. Dashboard
 
-## 5. Data Quality and Validation
+The interactive KoboPay dashboard is built in Databricks AI/BI. Access requires permission to the Databricks workspace. The dashboard definition is available in the `dashboard/` directory.
+
+### Executive Overview
+![Executive Overview](docs/images/dashboard_executive.png)
+
+*Transaction volumes, outcomes, failure rate and total recorded value.*
+
+### Bank Performance
+![Bank Performance](docs/images/dashboard_bank_performance.png)
+
+*Bank-level failure rates and the distribution of transaction failure reasons.*
+
+### Transfer Corridors
+![Transfer Corridors](docs/images/dashboard_corridors_activity.png)
+
+*Transfer volumes and corridor-level movement between November and December.*
+
+### Transaction Activity
+![Transaction Activity](docs/images/dashboard_transaction_activity.png)
+
+*Hourly transaction patterns and failure rates.*
+
+### Risk and Reconciliation
+![Risk and Reconciliation](docs/images/dashboard_risk_reconciliation.png)
+
+*Suspicious-account flags, potential duplicate transactions and failed-but-debited exposure.*
+
+## 6. Data Quality and Validation
 
 Data quality controls are applied throughout the transformation process.
 
@@ -149,7 +153,7 @@ Examples include:
 
 The Silver layer retains records with data quality issues where appropriate, rather than silently discarding potentially useful operational information.
 
-## 6. Key Business Findings
+## 7. Key Business Findings
 
 ### Payment Reliability
 
@@ -170,7 +174,9 @@ The Silver layer retains records with data quality issues where appropriate, rat
 
 ### Account Screening
 
-The account screening analysis identified 65 flagged wallets out of 5,287 evaluated wallets using transaction velocity and repeat-pattern indicators.
+The notebook-based investigation identified 65 flagged wallets out of 5,287 evaluated wallets using transaction velocity and repeat-pattern indicators.
+
+The production Lakeflow pipeline currently identifies 52 wallets using velocity-based screening.
 
 These are investigation signals, not confirmed cases of fraud.
 
@@ -181,7 +187,7 @@ These are investigation signals, not confirmed cases of fraud.
 
 These figures require settlement and reversal reconciliation. They should not be interpreted as confirmed financial losses or duplicate charges.
 
-## 7. Repository Structure
+## 8. Repository Structure
 
 ```text
 kobopay-lakehouse/
@@ -211,7 +217,7 @@ kobopay-lakehouse/
 
 The notebooks support transformation development, profiling and analytical investigation. The declarative Lakeflow pipeline provides a repeatable implementation of the medallion processing flow.
 
-## 8. Running the Project
+## 9. Running the Project
 
 ### Prerequisites
 
@@ -232,7 +238,7 @@ The notebooks support transformation development, profiling and analytical inves
 
 Raw source data is maintained in the Unity Catalog Volume rather than committed to GitHub.
 
-## 9. Design Considerations and Limitations
+## 10. Design Considerations and Limitations
 
 - The solution uses incremental ingestion to support the arrival of new transaction files.
 - Bronze preserves source-level information for traceability.
@@ -243,7 +249,7 @@ Raw source data is maintained in the Unity Catalog Volume rather than committed 
 - Failed-but-debited amounts represent reconciliation exposure, not confirmed losses.
 - The implementation is designed around the constraints of Databricks Free Edition.
 
-## 10. Project Status
+## 11. Project Status
 
 Developed as part of the Lagos Databricks User Group (LDUG) HackDecember 2026 Databricks hackathon.
 
