@@ -29,6 +29,12 @@ The platform separates raw ingestion, data refinement and business-level analyti
 - **Silver:** Standardises transaction fields, parses timestamps, deduplicates records, enriches reference data and applies data quality checks.
 - **Gold:** Produces analytical datasets for payment reliability, transfer corridors, hourly activity, account screening and financial reconciliation.
 
+### Pipeline Execution
+
+The Lakeflow Spark Declarative Pipeline orchestrates the processing flow across the Bronze, Silver and Gold layers, with dependencies between the pipeline's data processing steps shown below.
+
+![Lakeflow Pipeline Run](docs/images/lakeflow_pipeline_run.png)
+
 ### Technology Stack
 
 | Technology | Purpose |
