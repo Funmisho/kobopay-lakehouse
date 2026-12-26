@@ -248,7 +248,7 @@ def standardise_amounts(df):
     )
 
 def parse_transaction_timestamps(df):
-    """Parse supported transaction timestamp formats."""
+    """Parse supported transaction timestamp formats as Lagos local time."""
     return df.withColumn(
         "created_at",
         F.coalesce(
@@ -455,7 +455,9 @@ def silver_transactions():
         ).otherwise("NO_REVIEW")
     )
 
-    # 7. Enrich with wallet reference data
+
+    # Step 7: Enrich transactions with wallet reference data
+
     wallets_df = spark.read.table(WALLETS_REFERENCE)
 
     df = (
@@ -473,7 +475,7 @@ def silver_transactions():
         .select(
             "t.*",
             F.col("w.wallet_id").alias("matched_wallet_id"),
-            F.col("w.user_id").alias("user_id"),
+            F.col("w.user_id").alias("wallet_owner_user_id"),
             F.col("w.wallet_type").alias("wallet_type"),
             F.col("w.wallet_status").alias("wallet_status")
         )
@@ -486,32 +488,31 @@ def silver_transactions():
         )
     )
 
-    # 8. Enrich with user reference data
-    users_df = spark.read.table(USERS_REFERENCE)
+    # Step 8: Enrich the registered wallet owner
+
+    users_df = (
+        spark.read.table(USERS_REFERENCE)
+        .dropDuplicates(["user_id"])
+    )
 
     df = (
         df.alias("t")
         .join(
-            users_df.select(
-                "user_id",
-                "full_name",
-                "state",
-                "kyc_tier",
-                "account_status"
-            ).alias("u"),
-            F.col("t.user_id") == F.col("u.user_id"),
+            users_df.alias("u"),
+            F.col("t.wallet_owner_user_id") == F.col("u.user_id"),
             "left"
         )
         .select(
             "t.*",
-            F.col("u.full_name").alias("full_name"),
-            F.col("u.state").alias("state"),
-            F.col("u.kyc_tier").alias("kyc_tier"),
-            F.col("u.account_status").alias("account_status")
+            F.col("u.full_name").alias("wallet_owner_full_name"),
+            F.col("u.state").alias("wallet_owner_state"),
+            F.col("u.kyc_tier").alias("wallet_owner_kyc_tier"),
+            F.col("u.account_status").alias("wallet_owner_account_status")
         )
     )
 
-    # 9. Validate transaction sender against registered wallet owner
+    # Step 9: Validate transaction sender against registered wallet owner
+
     df = df.withColumn(
         "ownership_quality",
         F.when(
@@ -520,18 +521,23 @@ def silver_transactions():
         )
         .when(
             F.col("sender_user_id").isNull() |
-            F.col("user_id").isNull(),
+            F.col("wallet_owner_user_id").isNull(),
             "MISSING_USER_ID"
         )
         .when(
-            F.col("sender_user_id") != F.col("user_id"),
+            F.col("sender_user_id") != F.col("wallet_owner_user_id"),
             "OWNERSHIP_MISMATCH"
         )
         .otherwise("VALID_OWNERSHIP")
     )
 
-    # 10. Standardise sender state
-    df = standardise_sender_states(df)
+   # 10. Standardise sender state
+    df = apply_mapping(
+        df,
+        "wallet_owner_state",
+        "sender_state_clean",
+        STATE_MAPPING
+    )
 
     # 11. Enrich with failure reason definitions
     reasons_df = spark.read.table(FAILURE_REASONS_REFERENCE)
@@ -687,12 +693,7 @@ def gold_overnight_failure_reasons():
         df.filter(F.col("status") == "FAILED")
         .withColumn(
             "lagos_hour",
-            F.hour(
-                F.from_utc_timestamp(
-                    F.col("created_at"),
-                    "Africa/Lagos"
-                )
-            )
+            F.hour("created_at")
         )
         .filter(F.col("lagos_hour").between(0, 5))
     )
@@ -731,15 +732,8 @@ def gold_transfer_corridors():
             F.col("dest_state_clean").isNotNull()
         )
         .withColumn(
-            "lagos_timestamp",
-            F.from_utc_timestamp(
-                F.col("created_at"),
-                "Africa/Lagos"
-            )
-        )
-        .withColumn(
             "period",
-            F.date_format("lagos_timestamp", "yyyy-MM")
+            F.date_format("created_at", "yyyy-MM")
         )
     )
 
@@ -827,13 +821,8 @@ def gold_hourly_activity():
     df = spark.read.table(SILVER)
 
     hourly = df.withColumn(
-        "hour",
-        F.hour(
-            F.from_utc_timestamp(
-                F.col("created_at"),
-                "Africa/Lagos"
-            )
-        )
+        "hour", 
+        F.hour("created_at")
     )
 
     return (
@@ -885,12 +874,7 @@ def gold_daily_account_activity():
         )
         .withColumn(
             "transaction_date",
-            F.to_date(
-                F.from_utc_timestamp(
-                    F.col("created_at"),
-                    "Africa/Lagos"
-                )
-            )
+            F.to_date("created_at")
         )
     )
 
