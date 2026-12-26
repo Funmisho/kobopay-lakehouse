@@ -57,11 +57,19 @@
 - The wallet reference contains 5,406 rows and 5,406 unique wallet IDs.
 - Silver contains 216,087 transactions, including 540 with missing wallet references.
 
-### D005: Lagos-Local Reporting Time
+### D005: Lagos-Local Timestamp Interpretation
 
-**Decision:** Convert transaction timestamps to `Africa/Lagos` before deriving reporting hours, dates and monthly periods.
+**Decision:** Interpret all transaction timestamps as Lagos local time (`Africa/Lagos`, UTC+1). Parse timestamps containing explicit timezone offsets according to their supplied offsets, and interpret timestamps without offsets as Lagos local time.
 
-**Rationale:** Source timestamps are interpreted as UTC during processing. Reporting directly from UTC can assign transactions near midnight to the wrong Lagos date or month.
+**Evidence:** The source contains four timestamp formats across 217,815 records. All 217,815 records successfully parsed during validation, with no unparsed timestamps. ISO timestamps inspected included explicit `+01:00` offsets.
+
+**Implementation:**
+- Configure the Lakeflow pipeline Spark session timezone as `Africa/Lagos`.
+- Apply consistent parsing rules in the notebook and pipeline.
+- Derive reporting dates, hours and monthly periods directly from the parsed timestamp.
+- Avoid additional UTC-to-Lagos conversion after parsing.
+
+**Rationale:** The case study specifies WAT as the reporting timezone. Applying an additional timezone conversion to timestamps already interpreted as Lagos local time can shift reporting hours and dates incorrectly.
 
 ---
 
