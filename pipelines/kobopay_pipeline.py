@@ -178,6 +178,26 @@ STATE_MAPPING = {
 # ============================================================
 # 2. REUSABLE TRANSFORMATION HELPERS
 # ============================================================
+def normalise_status_expression(column):
+    raw = F.upper(F.trim(F.col(column)))
+
+    return (
+        F.when(raw.isin("SUCCESS", "SUCCESSFUL"), "SUCCESS")
+        .when(raw.isin("FAIL", "FAILED"), "FAILED")
+        .otherwise(raw)
+    )
+
+
+def parse_timestamp_expression(column):
+    raw = F.trim(F.col(column))
+
+    return F.coalesce(
+        F.try_to_timestamp(raw, F.lit("yyyy-MM-dd HH:mm:ss")),
+        F.try_to_timestamp(raw, F.lit("yyyy-MM-dd'T'HH:mm:ssXXX")),
+        F.try_to_timestamp(raw, F.lit("dd/MM/yyyy HH:mm:ss")),
+        F.try_to_timestamp(raw, F.lit("dd-MMM-yyyy HH:mm:ss"))
+    )
+
 def normalise_key(column):
     """Lowercase and remove non-alphanumeric characters."""
     return F.regexp_replace(
@@ -219,18 +239,14 @@ def standardise_transaction_fields(df):
         df
         .withColumn("txn_type", F.upper(F.trim("txn_type")))
         .withColumn("channel", F.upper(F.trim("channel")))
-        .withColumn(
-            "status",
-            F.when(
-                F.upper(F.trim("status")).isin("SUCCESS", "SUCCESSFUL"),
-                "SUCCESS"
-            )
-            .when(
-                F.upper(F.trim("status")).isin("FAIL", "FAILED"),
-                "FAILED"
-            )
-            .otherwise(F.upper(F.trim("status")))
-        )
+        .withColumn("status", normalise_status_expression("status"))
+    )
+
+
+def parse_transaction_timestamps(df):
+    return df.withColumn(
+        "created_at",
+        parse_timestamp_expression("created_at")
     )
 
 def standardise_amounts(df):
@@ -244,30 +260,6 @@ def standardise_amounts(df):
         .withColumn(
             "fee_ngn",
             F.expr("try_cast(fee_ngn AS DECIMAL(18,2))")
-        )
-    )
-
-def parse_transaction_timestamps(df):
-    """Parse supported transaction timestamp formats as Lagos local time."""
-    return df.withColumn(
-        "created_at",
-        F.coalesce(
-            F.try_to_timestamp(
-                F.trim("created_at"),
-                F.lit("yyyy-MM-dd HH:mm:ss")
-            ),
-            F.try_to_timestamp(
-                F.trim("created_at"),
-                F.lit("yyyy-MM-dd'T'HH:mm:ssXXX")
-            ),
-            F.try_to_timestamp(
-                F.trim("created_at"),
-                F.lit("dd/MM/yyyy HH:mm:ss")
-            ),
-            F.try_to_timestamp(
-                F.trim("created_at"),
-                F.lit("dd-MMM-yyyy HH:mm:ss")
-            )
         )
     )
 
@@ -388,14 +380,70 @@ def failure_reasons_reference():
         )
     )
 
+# ============================================================
+# . SILVER: INVALID BRONZE TRANSACTIONS QUARANTINED
+# ============================================================
+@dp.materialized_view(
+    name="kobopay.silver_pipeline.transaction_quarantine",
+    comment="Invalid Bronze transactions retained for data-quality investigation."
+)
+def silver_transaction_quarantine():
+
+    df = spark.read.table(BRONZE)
+
+    df = (
+        df
+        .withColumn(
+            "_parsed_created_at",
+            parse_timestamp_expression("created_at")
+        )
+        .withColumn(
+            "_normalised_status",
+            normalise_status_expression("status")
+        )
+    )
+
+    df = df.withColumn(
+        "quarantine_reason",
+        F.concat_ws(
+            "; ",
+            F.when(
+                F.col("txn_id").isNull(),
+                F.lit("MISSING_TRANSACTION_ID")
+            ),
+            F.when(
+                F.col("_parsed_created_at").isNull(),
+                F.lit("INVALID_TRANSACTION_TIMESTAMP")
+            ),
+            F.when(
+                F.col("_normalised_status").isNull() |
+                ~F.col("_normalised_status").isin(
+                    "SUCCESS", "FAILED", "PENDING", "REVERSED"
+                ),
+                F.lit("INVALID_TRANSACTION_STATUS")
+            )
+        )
+    )
+
+    return (
+        df
+        .filter(F.col("quarantine_reason") != "")
+        .drop("_parsed_created_at", "_normalised_status")
+    )
 
 # ============================================================
 # 5. SILVER: TRANSACTION STANDARDISATION AND ENRICHMENT
 # ============================================================
 
-@dp.expect("valid_transaction_id", "txn_id IS NOT NULL")
-@dp.expect("valid_transaction_timestamp", "created_at IS NOT NULL")
-@dp.expect(
+@dp.expect_or_drop(
+    "valid_transaction_id",
+    "txn_id IS NOT NULL"
+)
+@dp.expect_or_drop(
+    "valid_transaction_timestamp",
+    "created_at IS NOT NULL"
+)
+@dp.expect_or_drop(
     "valid_transaction_status",
     "status IN ('SUCCESS', 'FAILED', 'PENDING', 'REVERSED')"
 )
