@@ -433,7 +433,7 @@
             "x": 0,
             "y": 5,
             "width": 12,
-            "height": 2
+            "height": 1
           }
         },
         {
@@ -455,9 +455,9 @@
           },
           "position": {
             "x": 0,
-            "y": 18,
+            "y": 17,
             "width": 12,
-            "height": 2
+            "height": 1
           }
         },
         {
@@ -479,9 +479,9 @@
           },
           "position": {
             "x": 0,
-            "y": 29,
+            "y": 27,
             "width": 12,
-            "height": 2
+            "height": 1
           }
         },
         {
@@ -503,9 +503,9 @@
           },
           "position": {
             "x": 0,
-            "y": 37,
+            "y": 34,
             "width": 12,
-            "height": 2
+            "height": 1
           }
         },
         {
@@ -804,7 +804,7 @@
           },
           "position": {
             "x": 0,
-            "y": 20,
+            "y": 18,
             "width": 4,
             "height": 3
           }
@@ -847,7 +847,7 @@
           },
           "position": {
             "x": 4,
-            "y": 20,
+            "y": 18,
             "width": 4,
             "height": 3
           }
@@ -890,7 +890,7 @@
           },
           "position": {
             "x": 8,
-            "y": 20,
+            "y": 18,
             "width": 4,
             "height": 3
           }
@@ -933,7 +933,7 @@
           },
           "position": {
             "x": 0,
-            "y": 39,
+            "y": 35,
             "width": 3,
             "height": 3
           }
@@ -976,7 +976,7 @@
           },
           "position": {
             "x": 3,
-            "y": 39,
+            "y": 35,
             "width": 3,
             "height": 3
           }
@@ -1019,7 +1019,7 @@
           },
           "position": {
             "x": 6,
-            "y": 39,
+            "y": 35,
             "width": 3,
             "height": 3
           }
@@ -1062,7 +1062,7 @@
           },
           "position": {
             "x": 9,
-            "y": 39,
+            "y": 35,
             "width": 3,
             "height": 3
           }
@@ -1077,12 +1077,12 @@
                   "datasetName": "bank_perf",
                   "fields": [
                     {
-                      "name": "bank_name_clean",
-                      "expression": "`bank_name_clean`"
-                    },
-                    {
                       "name": "measure(failure_rate_pct)",
                       "expression": "MEASURE(`failure_rate_pct`)"
+                    },
+                    {
+                      "name": "bank_name_clean",
+                      "expression": "`bank_name_clean`"
                     }
                   ],
                   "disaggregated": false
@@ -1092,30 +1092,29 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Failure Rate by Beneficiary Bank (%)"
+                "title": {
+                  "fields": [],
+                  "value": "Failure Rate by Beneficiary Bank (%)"
+                }
               },
               "version": 3,
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "bank_name_clean",
-                  "displayName": "bank_name_clean",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "y": {
                   "fieldName": "measure(failure_rate_pct)",
-                  "displayName": "failure_rate_pct",
+                  "displayName": "Failure Rate %",
                   "scale": {
                     "type": "quantitative"
                   }
                 },
-                "color": {
+                "y": {
                   "fieldName": "bank_name_clean",
-                  "displayName": "bank_name_clean",
+                  "displayName": "Beneficiary Bank",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
                   }
                 }
               },
@@ -1126,7 +1125,7 @@
           },
           "position": {
             "x": 0,
-            "y": 7,
+            "y": 6,
             "width": 6,
             "height": 5
           }
@@ -1205,7 +1204,7 @@
           },
           "position": {
             "x": 0,
-            "y": 12,
+            "y": 11,
             "width": 12,
             "height": 6
           }
@@ -1235,30 +1234,29 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Failed Transactions by Failure Category"
+                "title": {
+                  "fields": [],
+                  "value": "Failed Transactions by Failure Category"
+                }
               },
               "version": 3,
               "widgetType": "bar",
               "encodings": {
                 "x": {
                   "fieldName": "failure_category",
-                  "displayName": "failure_category",
+                  "displayName": "Failure Category",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
                   }
                 },
                 "y": {
                   "fieldName": "measure(failed_transactions)",
-                  "displayName": "failed_transactions",
+                  "displayName": "Failed Transactions",
                   "scale": {
                     "type": "quantitative"
-                  }
-                },
-                "color": {
-                  "fieldName": "failure_category",
-                  "displayName": "failure_category",
-                  "scale": {
-                    "type": "categorical"
                   }
                 }
               },
@@ -1269,7 +1267,7 @@
           },
           "position": {
             "x": 6,
-            "y": 7,
+            "y": 6,
             "width": 6,
             "height": 5
           }
@@ -1355,7 +1353,7 @@
           },
           "position": {
             "x": 0,
-            "y": 42,
+            "y": 38,
             "width": 6,
             "height": 7
           }
@@ -1385,30 +1383,29 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Hourly Transaction Volume (Lagos Time)"
+                "title": {
+                  "fields": [],
+                  "value": "Hourly Transaction Volume (Lagos Time)"
+                }
               },
               "version": 3,
               "widgetType": "bar",
               "encodings": {
                 "x": {
                   "fieldName": "hour",
-                  "displayName": "hour",
+                  "displayName": "Hour of Day (Lagos Time)",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
                   }
                 },
                 "y": {
                   "fieldName": "measure(total_transactions)",
-                  "displayName": "total_transactions",
+                  "displayName": "Total Transactions",
                   "scale": {
                     "type": "quantitative"
-                  }
-                },
-                "color": {
-                  "fieldName": "hour",
-                  "displayName": "hour",
-                  "scale": {
-                    "type": "categorical"
                   }
                 }
               },
@@ -1419,7 +1416,7 @@
           },
           "position": {
             "x": 0,
-            "y": 31,
+            "y": 28,
             "width": 6,
             "height": 6
           }
@@ -1512,7 +1509,7 @@
           },
           "position": {
             "x": 6,
-            "y": 42,
+            "y": 38,
             "width": 6,
             "height": 7
           }
@@ -1542,30 +1539,29 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Failure Rate by Hour of Day (Lagos Time, %)"
+                "title": {
+                  "fields": [],
+                  "value": "Failure Rate by Hour of Day (Lagos Time, %)"
+                }
               },
               "version": 3,
               "widgetType": "line",
               "encodings": {
                 "x": {
                   "fieldName": "hour",
-                  "displayName": "hour",
+                  "displayName": "Hour of Day (Lagos Time)",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
                   }
                 },
                 "y": {
                   "fieldName": "measure(failure_rate_pct)",
-                  "displayName": "failure_rate_pct",
+                  "displayName": "Failure Rate %",
                   "scale": {
                     "type": "quantitative"
-                  }
-                },
-                "color": {
-                  "fieldName": "hour",
-                  "displayName": "hour",
-                  "scale": {
-                    "type": "categorical"
                   }
                 }
               },
@@ -1576,7 +1572,7 @@
           },
           "position": {
             "x": 6,
-            "y": 31,
+            "y": 28,
             "width": 6,
             "height": 6
           }
@@ -1648,7 +1644,7 @@
           },
           "position": {
             "x": 0,
-            "y": 49,
+            "y": 45,
             "width": 12,
             "height": 5
           }
@@ -1663,12 +1659,12 @@
                   "datasetName": "top_corridors",
                   "fields": [
                     {
-                      "name": "corridor",
-                      "expression": "`corridor`"
-                    },
-                    {
                       "name": "measure(december_transfers)",
                       "expression": "MEASURE(`december_transfers`)"
+                    },
+                    {
+                      "name": "corridor",
+                      "expression": "`corridor`"
                     }
                   ],
                   "disaggregated": false
@@ -1678,30 +1674,29 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Top 10 Corridors by December Successful Transfers"
+                "title": {
+                  "fields": [],
+                  "value": "Top 10 Corridors by December Successful Transfers"
+                }
               },
               "version": 3,
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "corridor",
-                  "displayName": "corridor",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "y": {
                   "fieldName": "measure(december_transfers)",
-                  "displayName": "december_transfers",
+                  "displayName": "December Successful Transfers",
                   "scale": {
                     "type": "quantitative"
                   }
                 },
-                "color": {
+                "y": {
                   "fieldName": "corridor",
-                  "displayName": "corridor",
+                  "displayName": "Corridor",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
                   }
                 }
               },
@@ -1712,7 +1707,7 @@
           },
           "position": {
             "x": 0,
-            "y": 23,
+            "y": 21,
             "width": 6,
             "height": 6
           }
@@ -1784,7 +1779,7 @@
           },
           "position": {
             "x": 6,
-            "y": 23,
+            "y": 21,
             "width": 6,
             "height": 6
           }
