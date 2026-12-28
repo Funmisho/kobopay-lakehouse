@@ -1,0 +1,273 @@
+import unittest
+
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+from kobopay.transformations import (
+    normalise_status_expression,
+    parse_timestamp_expression,
+    standardise_amounts,
+    standardise_bank_names,
+    standardise_destination_states,
+    standardise_sender_states,
+)
+
+
+class TestStatusNormalisation(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def test_status_normalisation(self):
+        data = [
+            ("SUCCESS", "SUCCESS"),
+            ("successful", "SUCCESS"),
+            (" FAIL ", "FAILED"),
+            ("failed", "FAILED"),
+            ("pending", "PENDING"),
+            ("reversed", "REVERSED"),
+        ]
+
+        df = self.spark.createDataFrame(
+            data,
+            ["raw_status", "expected_status"]
+        )
+
+        result = df.withColumn(
+            "actual_status",
+            normalise_status_expression("raw_status")
+        )
+
+        mismatches = result.filter(
+            F.col("actual_status") != F.col("expected_status")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+
+class TestTimestampParsing(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+        cls.spark.conf.set("spark.sql.session.timeZone", "Africa/Lagos")
+
+    def test_supported_timestamp_formats(self):
+        data = [
+            ("2026-11-15 14:45:24",),
+            ("2026-11-15T14:45:24+01:00",),
+            ("15/11/2026 14:45:24",),
+            ("15-Nov-2026 14:45:24",),
+        ]
+
+        df = self.spark.createDataFrame(data, ["raw_timestamp"])
+
+        result = df.withColumn(
+            "parsed_timestamp",
+            parse_timestamp_expression("raw_timestamp")
+        )
+
+        self.assertEqual(result.filter(
+            F.col("parsed_timestamp").isNull()
+        ).count(), 0)
+
+        self.assertEqual(result.count(), 4)
+
+    def test_invalid_timestamp_returns_null(self):
+        df = self.spark.createDataFrame(
+            [("not-a-timestamp",)],
+            ["raw_timestamp"]
+        )
+
+        result = df.withColumn(
+            "parsed_timestamp",
+            parse_timestamp_expression("raw_timestamp")
+        )
+
+        self.assertEqual(
+            result.filter(F.col("parsed_timestamp").isNull()).count(),
+            1
+        )
+
+    def test_timezone_offset_preserves_lagos_local_hour(self):
+        df = self.spark.createDataFrame(
+            [("2026-11-15T14:45:24+01:00",)],
+            ["raw_timestamp"]
+        )
+
+        result = df.withColumn(
+            "parsed_timestamp",
+            parse_timestamp_expression("raw_timestamp")
+        )
+
+        parsed_hour = result.select(
+            F.hour("parsed_timestamp").alias("hour")
+        ).first()["hour"]
+
+        self.assertEqual(parsed_hour, 14)
+
+    def test_null_timestamp_returns_null(self):
+        df = self.spark.createDataFrame(
+            [(None,)],
+            schema="raw_timestamp STRING"
+        )
+
+        result = df.withColumn(
+            "parsed_timestamp",
+            parse_timestamp_expression("raw_timestamp")
+        )
+
+        self.assertEqual(
+            result.filter(F.col("parsed_timestamp").isNull()).count(),
+            1
+        )
+
+
+class TestAmountStandardisation(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def test_amount_and_fee_conversion(self):
+        data = [
+            ("1500.50", "25.00"),
+            ("invalid", "10.00"),
+            ("0", "0"),
+            ("-500.25", "5.00"),
+        ]
+
+        df = self.spark.createDataFrame(
+            data,
+            ["amount_ngn", "fee_ngn"]
+        )
+
+        result = standardise_amounts(df)
+
+        rows = result.collect()
+
+        self.assertEqual(str(rows[0]["amount_ngn"]), "1500.50")
+        self.assertEqual(str(rows[0]["fee_ngn"]), "25.00")
+
+        self.assertIsNone(rows[1]["amount_ngn"])
+        self.assertEqual(str(rows[1]["fee_ngn"]), "10.00")
+
+        self.assertEqual(str(rows[2]["amount_ngn"]), "0.00")
+        self.assertEqual(str(rows[3]["amount_ngn"]), "-500.25")
+
+
+class TestReferenceMappings(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def test_bank_name_mapping(self):
+        data = [
+            ("opaydigital", "OPay"),
+            ("moniepointmfb", "Moniepoint"),
+            ("access", "Access Bank"),
+        ]
+
+        df = self.spark.createDataFrame(
+            data,
+            ["bank_name", "expected"]
+        )
+
+        result = standardise_bank_names(df)
+
+        mismatches = result.filter(
+            F.col("bank_name_clean") != F.col("expected")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+    def test_destination_state_mapping(self):
+        data = [
+            ("lag", "Lagos"),
+            ("abuja", "FCT"),
+            ("riv", "Rivers"),
+        ]
+
+        df = self.spark.createDataFrame(
+            data,
+            ["dest_state", "expected"]
+        )
+
+        result = standardise_destination_states(df)
+
+        mismatches = result.filter(
+            F.col("dest_state_clean") != F.col("expected")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+    def test_sender_state_mapping(self):
+        data = [
+            ("lag", "Lagos"),
+            ("abuja", "FCT"),
+            ("riv", "Rivers"),
+        ]
+
+        df = self.spark.createDataFrame(
+            data,
+            ["state", "expected"]
+        )
+
+        result = standardise_sender_states(df)
+
+        mismatches = result.filter(
+            F.col("sender_state_clean") != F.col("expected")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+    def test_unmapped_values_are_preserved(self):
+        data = [
+            ("unknown bank", "unknown bank"),
+        ]
+
+        df = self.spark.createDataFrame(
+            data,
+            ["bank_name", "expected"]
+        )
+
+        result = standardise_bank_names(df)
+
+        mismatches = result.filter(
+            F.col("bank_name_clean") != F.col("expected")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+    def test_unmapped_state_is_preserved(self):
+        df = self.spark.createDataFrame(
+            [("unknown state", "unknown state")],
+            ["dest_state", "expected"]
+        )
+
+        result = standardise_destination_states(df)
+
+        mismatches = result.filter(
+            F.col("dest_state_clean") != F.col("expected")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+    def test_bank_mapping_handles_case_and_whitespace(self):
+        df = self.spark.createDataFrame(
+            [("  OPAY DIGITAL  ", "OPay")],
+            ["bank_name", "expected"]
+        )
+
+        result = standardise_bank_names(df)
+
+        mismatches = result.filter(
+            F.col("bank_name_clean") != F.col("expected")
+        ).count()
+
+        self.assertEqual(mismatches, 0)
+
+if __name__ == "__main__":
+    unittest.main(argv=[""], exit=False)
