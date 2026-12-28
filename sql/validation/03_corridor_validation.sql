@@ -1,7 +1,7 @@
 
 -- ============================================================
 -- 03. TRANSFER CORRIDOR VALIDATION
--- Source: kobopay.silver.transactions
+-- Source: kobopay.silver_pipeline.transactions
 -- Reporting timezone: Africa/Lagos
 -- ============================================================
 
@@ -10,11 +10,10 @@
 
 SELECT
     DATE_FORMAT(
-        FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos'),
-        'yyyy-MM'
+        created_at, 'yyyy-MM'
     ) AS reporting_month,
     COUNT(*) AS successful_transfers
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE txn_type = 'TRANSFER'
   AND status = 'SUCCESS'
   AND sender_state_clean IS NOT NULL
@@ -26,13 +25,12 @@ ORDER BY 1;
 
 SELECT
     DATE_FORMAT(
-        FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos'),
-        'yyyy-MM'
+        created_at, 'yyyy-MM'
     ) AS reporting_month,
     sender_state_clean,
     dest_state_clean AS destination_state,
     COUNT(*) AS transfer_count
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE txn_type = 'TRANSFER'
   AND status = 'SUCCESS'
   AND sender_state_clean IS NOT NULL
@@ -47,19 +45,16 @@ WITH corridor_monthly AS (
         sender_state_clean,
         dest_state_clean AS destination_state,
         DATE_FORMAT(
-            FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos'),
-            'yyyy-MM'
+           created_at, 'yyyy-MM'
         ) AS reporting_month,
         COUNT(*) AS monthly_volume
-    FROM kobopay.silver.transactions
+    FROM kobopay.silver_pipeline.transactions
     WHERE txn_type = 'TRANSFER'
       AND status = 'SUCCESS'
       AND sender_state_clean IS NOT NULL
       AND dest_state_clean IS NOT NULL
-      AND FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos')
-          >= TIMESTAMP '2026-11-01 00:00:00'
-      AND FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos')
-          < TIMESTAMP '2026-12-19 00:00:00'
+      AND created_at >= TIMESTAMP '2026-11-01 00:00:00'
+      AND created_at < TIMESTAMP '2026-12-19 00:00:00'
     GROUP BY 1, 2, 3
 ),
 corridor_comparison AS (

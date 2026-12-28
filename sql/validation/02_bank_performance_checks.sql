@@ -1,6 +1,6 @@
 -- ============================================================
 -- 02. BANK PERFORMANCE VALIDATION
--- Source: kobopay.silver.transactions
+-- Source: kobopay.silver_pipeline.transactions
 -- ============================================================
 
 -- CHECK 1: Overall payment reliability by bank
@@ -16,7 +16,7 @@ SELECT
         / NULLIF(COUNT(*), 0),
         2
     ) AS failure_rate_pct
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE status IN ('SUCCESS', 'FAILED')
   AND bank_name_clean IS NOT NULL
   AND TRIM(bank_name_clean) <> ''
@@ -30,7 +30,7 @@ WITH bank_failures AS (
         bank_name_clean,
         failure_reason_code,
         COUNT(*) AS failure_count
-    FROM kobopay.silver.transactions
+    FROM kobopay.silver_pipeline.transactions
     WHERE status = 'FAILED'
       AND bank_name_clean IS NOT NULL
       AND TRIM(bank_name_clean) <> ''
@@ -71,5 +71,5 @@ SELECT
         / NULLIF(COUNT(*), 0),
         2
     ) AS overall_failure_rate_pct
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE status IN ('SUCCESS', 'FAILED');

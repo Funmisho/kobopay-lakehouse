@@ -1,25 +1,20 @@
 
 -- ============================================================
 -- 04. HOURLY ACTIVITY VALIDATION
--- Source: kobopay.silver.transactions
--- Reporting timezone: Africa/Lagos
+-- Source: kobopay.silver_pipeline.transactions
 -- ============================================================
 
 -- CHECK 1: Transaction volume by hour
 SELECT
-    HOUR(
-        FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos')
-    ) AS transaction_hour,
+    HOUR(created_at) AS transaction_hour,
     COUNT(*) AS total_transactions
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 GROUP BY 1
 ORDER BY 1;
 
 -- CHECK 2: Success and failure rates by hour
 SELECT
-    HOUR(
-        FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos')
-    ) AS transaction_hour,
+    HOUR(created_at) AS transaction_hour,
     COUNT(*) AS total_transactions,
     SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)
         AS successful_transactions,
@@ -35,30 +30,26 @@ SELECT
         ),
         2
     ) AS failure_rate_pct
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 GROUP BY 1
 ORDER BY 1;
 
 -- CHECK 3: Identify the busiest transaction hour
 SELECT
-    HOUR(
-        FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos')
-    ) AS transaction_hour,
+    HOUR(created_at) AS transaction_hour,
     COUNT(*) AS total_transactions
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 GROUP BY 1
 ORDER BY total_transactions DESC
 LIMIT 5;
 
--- CHECK 4: Evening peak window (19:00–21:59)
+-- CHECK 4: Evening peak window (18:00–20:59)
 SELECT
     COUNT(*) AS evening_transactions,
     ROUND(
         COUNT(*) * 100.0 /
-        (SELECT COUNT(*) FROM kobopay.silver.transactions),
+        (SELECT COUNT(*) FROM kobopay.silver_pipeline.transactions),
         2
     ) AS share_of_all_transactions
-FROM kobopay.silver.transactions
-WHERE HOUR(
-    FROM_UTC_TIMESTAMP(created_at, 'Africa/Lagos')
-) BETWEEN 19 AND 21;
+FROM kobopay.silver_pipeline.transactions
+WHERE HOUR(created_at) BETWEEN 19 AND 21;

@@ -1,6 +1,6 @@
 -- ============================================================
 -- 05. FINANCIAL RECONCILIATION VALIDATION
--- Source: kobopay.silver.transactions
+-- Source: kobopay.silver_pipeline.transactions
 -- ============================================================
 
 -- CHECK 1: Potential duplicate transaction candidates
@@ -19,7 +19,7 @@ WITH ordered_transactions AS (
             PARTITION BY sender_wallet_id, txn_type, amount_ngn
             ORDER BY created_at
         ) AS previous_transaction_time
-    FROM kobopay.silver.transactions
+    FROM kobopay.silver_pipeline.transactions
     WHERE status = 'SUCCESS'
       AND amount_ngn > 0
       AND sender_wallet_id IS NOT NULL
@@ -54,7 +54,7 @@ SELECT
         CASE WHEN amount_ngn > 0
              THEN 1 ELSE 0 END
     ) AS valid_amount_records
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE status = 'FAILED'
   AND UPPER(TRIM(wallet_debited)) = 'Y';
 
@@ -70,7 +70,7 @@ SELECT
         CASE WHEN amount_ngn > 0
              THEN 1 ELSE 0 END
     ) AS valid_amount_records
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE status = 'PENDING'
   AND UPPER(TRIM(wallet_debited)) = 'Y';
 
@@ -82,7 +82,7 @@ SELECT
         CASE WHEN amount_ngn > 0
              THEN amount_ngn ELSE 0 END
     ) AS valid_amount_exposure_ngn
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE status IN ('FAILED', 'PENDING')
   AND UPPER(TRIM(wallet_debited)) = 'Y';
 
@@ -102,7 +102,7 @@ SELECT
         CASE WHEN amount_ngn < 0
              THEN 1 ELSE 0 END
     ) AS negative_amounts
-FROM kobopay.silver.transactions
+FROM kobopay.silver_pipeline.transactions
 WHERE status IN ('FAILED', 'PENDING')
   AND UPPER(TRIM(wallet_debited)) = 'Y'
 GROUP BY status
