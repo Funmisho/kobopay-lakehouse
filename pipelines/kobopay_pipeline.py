@@ -21,20 +21,18 @@ if SRC_PATH not in sys.path:
     sys.path.insert(0, SRC_PATH)
 
 from kobopay.transformations import (
-    BANK_MAPPING,
     STATE_MAPPING,
     normalise_status_expression,
     parse_timestamp_expression,
-    normalise_key,
-    build_mapping_expression,
     apply_mapping,
     standardise_transaction_fields,
     parse_transaction_timestamps,
     standardise_amounts,
     standardise_bank_names,
     standardise_destination_states,
-    standardise_sender_states,
 )
+
+from kobopay.silver import deduplicate_transactions
 
 from pyspark import pipelines as dp
 from pyspark.sql import functions as F
@@ -259,23 +257,7 @@ def silver_transactions():
     df = standardise_destination_states(df)
 
     # 4. Deduplicate equivalent business transactions
-    business_columns = [
-        "txn_id",
-        "sender_wallet_id",
-        "sender_user_id",
-        "txn_type",
-        "amount_ngn",
-        "fee_ngn",
-        "bank_name_clean",
-        "dest_state_clean",
-        "channel",
-        "status",
-        "failure_reason_code",
-        "wallet_debited",
-        "created_at"
-    ]
-
-    df = df.dropDuplicates(business_columns)
+    df = deduplicate_transactions(df)
 
     # 5. Classify transaction amount quality
     df = df.withColumn(

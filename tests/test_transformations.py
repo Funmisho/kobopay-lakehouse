@@ -12,6 +12,8 @@ from kobopay.transformations import (
     standardise_sender_states,
 )
 
+from kobopay.silver import deduplicate_transactions
+
 
 class TestStatusNormalisation(unittest.TestCase):
 
@@ -268,6 +270,83 @@ class TestReferenceMappings(unittest.TestCase):
         ).count()
 
         self.assertEqual(mismatches, 0)
+
+
+class TestTransactionDeduplication(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def setUp(self):
+        self.columns = [
+            "txn_id",
+            "sender_wallet_id",
+            "sender_user_id",
+            "txn_type",
+            "amount_ngn",
+            "fee_ngn",
+            "bank_name_clean",
+            "dest_state_clean",
+            "channel",
+            "status",
+            "failure_reason_code",
+            "wallet_debited",
+            "created_at",
+        ]
+
+        self.schema = """
+            txn_id STRING,
+            sender_wallet_id STRING,
+            sender_user_id STRING,
+            txn_type STRING,
+            amount_ngn DOUBLE,
+            fee_ngn DOUBLE,
+            bank_name_clean STRING,
+            dest_state_clean STRING,
+            channel STRING,
+            status STRING,
+            failure_reason_code STRING,
+            wallet_debited STRING,
+            created_at STRING
+        """
+
+    def test_identical_transactions_are_deduplicated(self):
+        rows = [
+            ("TXN001", "W001", "U001", "TRANSFER", 5000.0, 25.0,
+             "WEMA BANK", "LAGOS", "MOBILE", "SUCCESS", None, "Y",
+             "2026-12-01 10:00:00"),
+            ("TXN001", "W001", "U001", "TRANSFER", 5000.0, 25.0,
+             "WEMA BANK", "LAGOS", "MOBILE", "SUCCESS", None, "Y",
+             "2026-12-01 10:00:00"),
+            ("TXN002", "W002", "U002", "AIRTIME", 1000.0, 10.0,
+             "GTBANK", "OGUN", "USSD", "SUCCESS", None, "Y",
+             "2026-12-01 11:00:00"),
+        ]
+
+        df = self.spark.createDataFrame(rows, schema=self.schema)
+
+        result = deduplicate_transactions(df)
+
+        self.assertEqual(result.count(), 2)
+        self.assertEqual(result.select("txn_id").distinct().count(), 2)
+
+    def test_transactions_differing_in_business_columns_are_retained(self):
+        rows = [
+            ("TXN001", "W001", "U001", "TRANSFER", 5000.0, 25.0,
+             "WEMA BANK", "LAGOS", "MOBILE", "SUCCESS", None, "Y",
+             "2026-12-01 10:00:00"),
+            ("TXN001", "W001", "U001", "TRANSFER", 5000.0, 30.0,
+             "WEMA BANK", "LAGOS", "MOBILE", "SUCCESS", None, "Y",
+             "2026-12-01 10:00:00"),
+        ]
+
+        df = self.spark.createDataFrame(rows, schema=self.schema)
+
+        result = deduplicate_transactions(df)
+
+        self.assertEqual(result.count(), 2)
+
 
 if __name__ == "__main__":
     unittest.main(argv=[""], exit=False)
