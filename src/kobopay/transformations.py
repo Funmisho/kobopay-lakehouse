@@ -238,7 +238,10 @@ def standardise_destination_states(df):
         df, "dest_state", "dest_state_clean", STATE_MAPPING
     )
 
-def standardise_sender_states(df):
+def standardise_sender_states(df, source_column="state"):
     return apply_mapping(
-        df, "state", "sender_state_clean", STATE_MAPPING
+        df,
+        source_column,
+        "sender_state_clean",
+        STATE_MAPPING
     )

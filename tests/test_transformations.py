@@ -12,7 +12,12 @@ from kobopay.transformations import (
     standardise_sender_states,
 )
 
-from kobopay.silver import deduplicate_transactions
+from kobopay.silver import (
+    deduplicate_transactions,
+    enrich_wallet_reference,
+    enrich_user_reference,
+    classify_ownership_quality,
+)
 
 
 class TestStatusNormalisation(unittest.TestCase):
@@ -271,6 +276,42 @@ class TestReferenceMappings(unittest.TestCase):
 
         self.assertEqual(mismatches, 0)
 
+    
+    def test_sender_state_mapping_uses_configured_source_column(self):
+        df = self.spark.createDataFrame(
+            [("Lagos State",)],
+            ["wallet_owner_state"]
+        )
+
+        result = standardise_sender_states(
+            df,
+            source_column="wallet_owner_state"
+        )
+
+        row = result.first()
+
+        self.assertEqual(row["sender_state_clean"], "Lagos")
+
+
+    def test_sender_state_mapping_preserves_unmapped_configured_value(self):
+        df = self.spark.createDataFrame(
+            [("Unknown Region",)],
+            ["wallet_owner_state"]
+        )
+
+        result = standardise_sender_states(
+            df,
+            source_column="wallet_owner_state"
+        )
+
+        row = result.first()
+
+        self.assertEqual(
+            row["sender_state_clean"],
+            "Unknown Region"
+        )
+
+
 
 class TestTransactionDeduplication(unittest.TestCase):
 
@@ -346,6 +387,256 @@ class TestTransactionDeduplication(unittest.TestCase):
         result = deduplicate_transactions(df)
 
         self.assertEqual(result.count(), 2)
+
+    
+class TestWalletReferenceEnrichment(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def setUp(self):
+        self.transactions_df = self.spark.createDataFrame(
+            [
+                ("TXN001", "W001", "U001"),
+                ("TXN002", "W002", "U002"),
+                ("TXN003", "W999", "U999"),
+            ],
+            schema="""
+                txn_id STRING,
+                sender_wallet_id STRING,
+                sender_user_id STRING
+            """
+        )
+
+        self.wallets_df = self.spark.createDataFrame(
+            [
+                ("W001", "U001", "PERSONAL", "ACTIVE"),
+                ("W002", "U002", "BUSINESS", "ACTIVE"),
+            ],
+            schema="""
+                wallet_id STRING,
+                user_id STRING,
+                wallet_type STRING,
+                wallet_status STRING
+            """
+        )
+
+    def test_matching_wallet_is_enriched(self):
+        result = enrich_wallet_reference(
+            self.transactions_df,
+            self.wallets_df
+        )
+
+        row = result.filter(
+            F.col("txn_id") == "TXN001"
+        ).first()
+
+        self.assertEqual(row["matched_wallet_id"], "W001")
+        self.assertEqual(row["wallet_owner_user_id"], "U001")
+        self.assertEqual(row["wallet_type"], "PERSONAL")
+        self.assertEqual(row["wallet_status"], "ACTIVE")
+        self.assertEqual(row["reference_quality"], "VALID_WALLET")
+
+    def test_missing_wallet_is_classified(self):
+        result = enrich_wallet_reference(
+            self.transactions_df,
+            self.wallets_df
+        )
+
+        row = result.filter(
+            F.col("txn_id") == "TXN003"
+        ).first()
+
+        self.assertIsNone(row["matched_wallet_id"])
+        self.assertIsNone(row["wallet_owner_user_id"])
+        self.assertIsNone(row["wallet_type"])
+        self.assertIsNone(row["wallet_status"])
+        self.assertEqual(row["reference_quality"], "MISSING_WALLET")
+
+    def test_left_join_preserves_all_transactions(self):
+        result = enrich_wallet_reference(
+            self.transactions_df,
+            self.wallets_df
+        )
+
+        self.assertEqual(result.count(), 3)
+        self.assertEqual(
+            result.select("txn_id").distinct().count(),
+            3
+        )
+
+
+class TestUserReferenceEnrichment(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def setUp(self):
+        self.transactions_df = self.spark.createDataFrame(
+            [
+                ("TXN001", "U001"),
+                ("TXN002", "U002"),
+                ("TXN003", "U999"),
+            ],
+            schema="""
+                txn_id STRING,
+                wallet_owner_user_id STRING
+            """
+        )
+
+        self.users_df = self.spark.createDataFrame(
+            [
+                ("U001", "Ada Okafor", "Lagos", "TIER_2", "ACTIVE"),
+                ("U002", "Tunde Bello", "Ogun", "TIER_1", "ACTIVE"),
+            ],
+            schema="""
+                user_id STRING,
+                full_name STRING,
+                state STRING,
+                kyc_tier STRING,
+                account_status STRING
+            """
+        )
+
+    def test_matching_user_is_enriched(self):
+        result = enrich_user_reference(
+            self.transactions_df,
+            self.users_df
+        )
+
+        row = result.filter(
+            F.col("txn_id") == "TXN001"
+        ).first()
+
+        self.assertEqual(row["wallet_owner_full_name"], "Ada Okafor")
+        self.assertEqual(row["wallet_owner_state"], "Lagos")
+        self.assertEqual(row["wallet_owner_kyc_tier"], "TIER_2")
+        self.assertEqual(
+            row["wallet_owner_account_status"],
+            "ACTIVE"
+        )
+
+    def test_unmatched_user_is_retained(self):
+        result = enrich_user_reference(
+            self.transactions_df,
+            self.users_df
+        )
+
+        row = result.filter(
+            F.col("txn_id") == "TXN003"
+        ).first()
+
+        self.assertIsNone(row["wallet_owner_full_name"])
+        self.assertIsNone(row["wallet_owner_state"])
+        self.assertIsNone(row["wallet_owner_kyc_tier"])
+        self.assertIsNone(row["wallet_owner_account_status"])
+
+    def test_duplicate_user_ids_do_not_multiply_transactions(self):
+        duplicate_users_df = self.spark.createDataFrame(
+            [
+                ("U001", "Ada Okafor", "Lagos", "TIER_2", "ACTIVE"),
+                ("U001", "Ada Okafor", "Lagos", "TIER_2", "ACTIVE"),
+                ("U002", "Tunde Bello", "Ogun", "TIER_1", "ACTIVE"),
+            ],
+            schema=self.users_df.schema
+        )
+
+        result = enrich_user_reference(
+            self.transactions_df,
+            duplicate_users_df
+        )
+
+        self.assertEqual(result.count(), 3)
+        self.assertEqual(
+            result.select("txn_id").distinct().count(),
+            3
+        )
+
+
+class TestOwnershipQualityClassification(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+
+    def setUp(self):
+        self.df = self.spark.createDataFrame(
+            [
+                ("TXN001", "W001", "U001", "U001"),
+                ("TXN002", None, "U002", None),
+                ("TXN003", "W003", None, "U003"),
+                ("TXN004", "W004", "U004", None),
+                ("TXN005", "W005", "U005", "U006"),
+            ],
+            schema="""
+                txn_id STRING,
+                matched_wallet_id STRING,
+                sender_user_id STRING,
+                wallet_owner_user_id STRING
+            """
+        )
+
+    def test_valid_ownership(self):
+        result = classify_ownership_quality(self.df)
+
+        row = result.filter(
+            F.col("txn_id") == "TXN001"
+        ).first()
+
+        self.assertEqual(
+            row["ownership_quality"],
+            "VALID_OWNERSHIP"
+        )
+
+    def test_missing_wallet_takes_precedence(self):
+        result = classify_ownership_quality(self.df)
+
+        row = result.filter(
+            F.col("txn_id") == "TXN002"
+        ).first()
+
+        self.assertEqual(
+            row["ownership_quality"],
+            "MISSING_WALLET"
+        )
+
+    def test_missing_sender_user_id(self):
+        result = classify_ownership_quality(self.df)
+
+        row = result.filter(
+            F.col("txn_id") == "TXN003"
+        ).first()
+
+        self.assertEqual(
+            row["ownership_quality"],
+            "MISSING_USER_ID"
+        )
+
+    def test_missing_wallet_owner_user_id(self):
+        result = classify_ownership_quality(self.df)
+
+        row = result.filter(
+            F.col("txn_id") == "TXN004"
+        ).first()
+
+        self.assertEqual(
+            row["ownership_quality"],
+            "MISSING_USER_ID"
+        )
+
+    def test_ownership_mismatch(self):
+        result = classify_ownership_quality(self.df)
+
+        row = result.filter(
+            F.col("txn_id") == "TXN005"
+        ).first()
+
+        self.assertEqual(
+            row["ownership_quality"],
+            "OWNERSHIP_MISMATCH"
+        )
 
 
 if __name__ == "__main__":
