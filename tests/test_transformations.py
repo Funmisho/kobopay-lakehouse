@@ -17,6 +17,7 @@ from kobopay.silver import (
     enrich_wallet_reference,
     enrich_user_reference,
     classify_ownership_quality,
+    enrich_failure_reason_reference,
 )
 
 
@@ -638,6 +639,84 @@ class TestOwnershipQualityClassification(unittest.TestCase):
             "OWNERSHIP_MISMATCH"
         )
 
+class TestFailureReasonEnrichment(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = SparkSession.builder.getOrCreate()
+        
+    def setUp(self):
+
+        transactions_schema = """
+            transaction_id STRING,
+            failure_reason_code STRING,
+            status STRING
+        """
+
+        reasons_schema = """
+            reason_code STRING,
+            reason_description STRING,
+            reason_category STRING,
+            is_retryable BOOLEAN
+        """
+
+        self.transactions = self.spark.createDataFrame(
+            [
+                ("TXN001", "R001", "FAILED"),
+                ("TXN002", "R999", "FAILED"),
+                ("TXN003", None, "SUCCESS"),
+            ],
+            transactions_schema
+        )
+        
+
+        self.reasons = self.spark.createDataFrame(
+            [
+                ("R001", "Insufficient funds", "ACCOUNT", True),
+            ],
+            reasons_schema
+        )
+
+    def test_matching_reason_code_adds_reference_details(self):
+        result = enrich_failure_reason_reference(
+            self.transactions,
+            self.reasons
+        )
+
+        row = (
+            result
+            .filter("transaction_id = 'TXN001'")
+            .first()
+        )
+
+        self.assertEqual(row.failure_reason_description, "Insufficient funds")
+        self.assertEqual(row.failure_category, "ACCOUNT")
+        self.assertTrue(row.is_retryable)
+
+    def test_unmatched_and_null_reason_codes_are_preserved(self):
+        result = enrich_failure_reason_reference(
+            self.transactions,
+            self.reasons
+        )
+
+        rows = {
+            row.transaction_id: row
+            for row in result.collect()
+        }
+
+        self.assertIsNone(rows["TXN002"].failure_reason_description)
+        self.assertIsNone(rows["TXN003"].failure_reason_description)
+
+    def test_left_join_preserves_transaction_count(self):
+        result = enrich_failure_reason_reference(
+            self.transactions,
+            self.reasons
+        )
+
+        self.assertEqual(
+            result.count(),
+            self.transactions.count()
+        )
 
 if __name__ == "__main__":
     unittest.main(argv=[""], exit=False)

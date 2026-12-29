@@ -30,7 +30,6 @@ from kobopay.transformations import (
     standardise_amounts,
     standardise_bank_names,
     standardise_destination_states,
-    standardise_sender_states,
 )
 
 from kobopay.silver import (
@@ -38,6 +37,7 @@ from kobopay.silver import (
     enrich_wallet_reference,
     enrich_user_reference,
     classify_ownership_quality,
+    enrich_failure_reason_reference,
 )
 
 from pyspark import pipelines as dp
@@ -302,28 +302,17 @@ def silver_transactions():
     df = classify_ownership_quality(df)
 
    # 10. Standardise sender state
-    df = standardise_sender_states(
+    df = apply_mapping(
         df,
-        source_column="wallet_owner_state"
+        "wallet_owner_state",
+        "sender_state_clean",
+        STATE_MAPPING
     )
 
     # 11. Enrich with failure reason definitions
     reasons_df = spark.read.table(FAILURE_REASONS_REFERENCE)
 
-    df = (
-        df.alias("t")
-        .join(
-            F.broadcast(reasons_df).alias("r"),
-            F.col("t.failure_reason_code") == F.col("r.reason_code"),
-            "left"
-        )
-        .select(
-            "t.*",
-            F.col("r.reason_description").alias("failure_reason_description"),
-            F.col("r.reason_category").alias("failure_category"),
-            F.col("r.is_retryable").alias("is_retryable")
-        )
-    )
+    df = enrich_failure_reason_reference(df, reasons_df)
 
     return df
 

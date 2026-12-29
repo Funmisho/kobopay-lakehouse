@@ -105,5 +105,26 @@ def classify_ownership_quality(df: DataFrame) -> DataFrame:
         .otherwise("VALID_OWNERSHIP")
     )
 
+def enrich_failure_reason_reference(
+    transactions_df: DataFrame,
+    reasons_df: DataFrame
+) -> DataFrame:
+    """Enrich transactions with failure reason definitions."""
 
+    return (
+        transactions_df.alias("t")
+        .join(
+            F.broadcast(reasons_df).alias("r"),
+            F.col("t.failure_reason_code") == F.col("r.reason_code"),
+            "left"
+        )
+        .select(
+            "t.*",
+            F.col("r.reason_description").alias(
+                "failure_reason_description"
+            ),
+            F.col("r.reason_category").alias("failure_category"),
+            F.col("r.is_retryable").alias("is_retryable")
+        )
+    )
 
